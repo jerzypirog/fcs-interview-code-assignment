@@ -89,6 +89,39 @@ public class StoreEndpointTest {
   }
 
   @Test
+  public void testPatchAppliesOnlyFieldsProvidedInRequest() {
+    long id =
+        ((Number)
+                given()
+                    .contentType(ContentType.JSON)
+                    .body("{\"name\":\"TST-ST-PATCH-A\",\"quantityProductsInStock\":5}")
+                    .when()
+                    .post("store")
+                    .then()
+                    .statusCode(201)
+                    .extract()
+                    .path("id"))
+            .longValue();
+
+    // stock is not part of the patch request, so it must keep its current value
+    given()
+        .contentType(ContentType.JSON)
+        .body("{\"name\":\"TST-ST-PATCH-B\"}")
+        .when()
+        .patch("store/" + id)
+        .then()
+        .statusCode(200);
+
+    given()
+        .when()
+        .get("store/" + id)
+        .then()
+        .statusCode(200)
+        .body("name", org.hamcrest.CoreMatchers.equalTo("TST-ST-PATCH-B"))
+        .body("quantityProductsInStock", org.hamcrest.CoreMatchers.equalTo(5));
+  }
+
+  @Test
   public void testCreateWithIdSetReturns422() {
     given()
         .contentType(ContentType.JSON)
