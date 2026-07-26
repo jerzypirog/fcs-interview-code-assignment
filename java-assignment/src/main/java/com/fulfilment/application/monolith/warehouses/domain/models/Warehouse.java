@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 
 public class Warehouse {
 
+  // database identifier, null until the warehouse is persisted
+  public Long id;
+
   // unique identifier
   public String businessUnitCode;
 
