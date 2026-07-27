@@ -160,4 +160,50 @@ public class StoreEndpointTest {
   public void testGetUnknownStoreReturns404() {
     given().when().get("store/99999").then().statusCode(404);
   }
+
+  @Test
+  public void testDeleteStore() {
+    long id =
+        ((Number)
+                given()
+                    .contentType(ContentType.JSON)
+                    .body("{\"name\":\"TST-ST-DELETE\",\"quantityProductsInStock\":1}")
+                    .when()
+                    .post("store")
+                    .then()
+                    .statusCode(201)
+                    .extract()
+                    .path("id"))
+            .longValue();
+
+    given().when().delete("store/" + id).then().statusCode(204);
+    given().when().get("store/" + id).then().statusCode(404);
+  }
+
+  @Test
+  public void testDeleteUnknownStoreReturns404() {
+    given().when().delete("store/99999").then().statusCode(404);
+  }
+
+  @Test
+  public void testPatchUnknownStoreReturns404() {
+    given()
+        .contentType(ContentType.JSON)
+        .body("{\"name\":\"TST-ST-GHOST\"}")
+        .when()
+        .patch("store/99999")
+        .then()
+        .statusCode(404);
+  }
+
+  @Test
+  public void testPatchWithoutNameReturns422() {
+    given()
+        .contentType(ContentType.JSON)
+        .body("{\"quantityProductsInStock\":3}")
+        .when()
+        .patch("store/1")
+        .then()
+        .statusCode(422);
+  }
 }

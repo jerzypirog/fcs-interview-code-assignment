@@ -97,18 +97,35 @@ public class CreateWarehouseUseCaseTest {
 
   @Test
   public void testCreateWithMissingRequiredFieldsShouldFail() {
+    // business unit code: null or blank
     assertThrows(
         WarehouseValidationException.class,
         () -> useCase.create(warehouse(null, "AMSTERDAM-001", 10, 5)));
     assertThrows(
+        WarehouseValidationException.class,
+        () -> useCase.create(warehouse(" ", "AMSTERDAM-001", 10, 5)));
+
+    // location: null or blank
+    assertThrows(
+        WarehouseValidationException.class, () -> useCase.create(warehouse("MWH.100", null, 10, 5)));
+    assertThrows(
         WarehouseValidationException.class, () -> useCase.create(warehouse("MWH.100", " ", 10, 5)));
 
+    // capacity: null or negative
     Warehouse missingCapacity = warehouse("MWH.100", "AMSTERDAM-001", 0, 0);
     missingCapacity.capacity = null;
     assertThrows(WarehouseValidationException.class, () -> useCase.create(missingCapacity));
+    assertThrows(
+        WarehouseValidationException.class,
+        () -> useCase.create(warehouse("MWH.100", "AMSTERDAM-001", -1, 0)));
 
-    Warehouse negativeStock = warehouse("MWH.100", "AMSTERDAM-001", 10, -1);
-    assertThrows(WarehouseValidationException.class, () -> useCase.create(negativeStock));
+    // stock: null or negative
+    Warehouse missingStock = warehouse("MWH.100", "AMSTERDAM-001", 10, 0);
+    missingStock.stock = null;
+    assertThrows(WarehouseValidationException.class, () -> useCase.create(missingStock));
+    assertThrows(
+        WarehouseValidationException.class,
+        () -> useCase.create(warehouse("MWH.100", "AMSTERDAM-001", 10, -1)));
 
     assertTrue(store.rows.isEmpty());
   }
