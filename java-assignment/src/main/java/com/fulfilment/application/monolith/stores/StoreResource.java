@@ -98,6 +98,8 @@ public class StoreResource {
       entity.name = updatedStore.name;
     }
 
+    // limitation: the primitive int cannot distinguish an omitted field from an explicit 0,
+    // so a PATCH cannot set the stock to zero (would need a nullable Integer in a patch DTO)
     if (updatedStore.quantityProductsInStock != 0) {
       entity.quantityProductsInStock = updatedStore.quantityProductsInStock;
     }
