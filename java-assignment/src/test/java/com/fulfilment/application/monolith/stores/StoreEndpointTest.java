@@ -1,29 +1,33 @@
 package com.fulfilment.application.monolith.stores;
 
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.hamcrest.Matchers.equalTo;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.narayana.jta.TransactionRunnerOptions;
 import io.quarkus.test.junit.mockito.InjectSpy;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
-public class StoreEndpointTest {
+class StoreEndpointTest {
 
   @InjectSpy LegacyStoreManagerGateway legacyStoreManagerGateway;
 
   @Inject Event<StoreEvent> storeEvent;
 
   @Test
-  public void testCreateStorePropagatesToLegacySystemAfterCommit() {
+  void testCreateStorePropagatesToLegacySystemAfterCommit() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"name\":\"TST-ST-CREATE\",\"quantityProductsInStock\":7}")
@@ -37,7 +41,7 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testUpdateStorePropagatesCommittedStateToLegacySystem() {
+  void testUpdateStorePropagatesCommittedStateToLegacySystem() {
     long id =
         ((Number)
                 given()
@@ -66,13 +70,14 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testRolledBackTransactionNeverReachesLegacySystem() {
+  void testRolledBackTransactionNeverReachesLegacySystem() {
     Store store = new Store("TST-ST-ROLLBACK");
 
+    TransactionRunnerOptions transactionRunnerOptions = QuarkusTransaction.requiringNew();
     assertThrows(
         RuntimeException.class,
         () ->
-            QuarkusTransaction.requiringNew()
+            transactionRunnerOptions
                 .run(
                     () -> {
                       storeEvent.fire(new StoreEvent(store, StoreEvent.Type.CREATED));
@@ -89,7 +94,7 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testPatchAppliesOnlyFieldsProvidedInRequest() {
+  void testPatchAppliesOnlyFieldsProvidedInRequest() {
     long id =
         ((Number)
                 given()
@@ -122,18 +127,20 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testCreateWithIdSetReturns422() {
+  void testCreateWithIdSetReturns422() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"id\":123,\"name\":\"TST-ST-BAD\",\"quantityProductsInStock\":1}")
         .when()
         .post("store")
         .then()
-        .statusCode(422);
+        .statusCode(422)
+        .body("code", equalTo("STORE_VALIDATION_ERROR"))
+        .body("message", equalTo("Id was invalidly set on request."));
   }
 
   @Test
-  public void testUpdateUnknownStoreReturns404() {
+  void testUpdateUnknownStoreReturns404() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"name\":\"TST-ST-GHOST\",\"quantityProductsInStock\":1}")
@@ -146,7 +153,7 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testUpdateWithoutNameReturns422() {
+  void testUpdateWithoutNameReturns422() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"quantityProductsInStock\":1}")
@@ -157,12 +164,54 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testGetUnknownStoreReturns404() {
-    given().when().get("store/99999").then().statusCode(404);
+  void testGetUnknownStoreReturns404() {
+    given()
+        .when()
+        .get("store/99999")
+        .then()
+        .statusCode(404)
+        .body("code", equalTo("STORE_NOT_FOUND"))
+        .body("message", equalTo("Store with id of 99999 does not exist."));
   }
 
   @Test
-  public void testDeleteStore() {
+  void testGetStoresAreSortedByName() {
+    given()
+        .contentType(ContentType.JSON)
+        .body("{\"name\":\"TST-ST-ZZZ\",\"quantityProductsInStock\":1}")
+        .when()
+        .post("store")
+        .then()
+        .statusCode(201);
+
+    given()
+        .contentType(ContentType.JSON)
+        .body("{\"name\":\"TST-ST-AAA\",\"quantityProductsInStock\":1}")
+        .when()
+        .post("store")
+        .then()
+        .statusCode(201);
+
+    List<String> names =
+        given()
+            .when()
+            .get("store")
+            .then()
+            .statusCode(200)
+            .extract()
+            .jsonPath()
+            .getList("name", String.class);
+
+    List<String> matchingNames =
+        names.stream()
+            .filter(name -> name.startsWith("TST-ST-A") || name.startsWith("TST-ST-Z"))
+            .toList();
+
+    assertEquals(List.of("TST-ST-AAA", "TST-ST-ZZZ"), matchingNames);
+  }
+
+  @Test
+  void testDeleteStore() {
     long id =
         ((Number)
                 given()
@@ -181,12 +230,12 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testDeleteUnknownStoreReturns404() {
+  void testDeleteUnknownStoreReturns404() {
     given().when().delete("store/99999").then().statusCode(404);
   }
 
   @Test
-  public void testPatchUnknownStoreReturns404() {
+  void testPatchUnknownStoreReturns404() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"name\":\"TST-ST-GHOST\"}")
@@ -197,7 +246,7 @@ public class StoreEndpointTest {
   }
 
   @Test
-  public void testPatchWithoutNameReturns422() {
+  void testPatchWithoutNameReturns422() {
     given()
         .contentType(ContentType.JSON)
         .body("{\"quantityProductsInStock\":3}")
